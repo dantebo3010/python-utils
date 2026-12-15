@@ -170,16 +170,17 @@ def test_remove_metadata_from_audio_no_tags(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.mp3_metadata_stripper.create_audio_file", lambda _: DummyAudio())
     result = remove_metadata_from_audio(str(tmp_path))
     assert result["success_count"] == 0
-    assert result["skipped_count"] == 0
+    assert result["skipped_count"] == 1
     assert result["failed_count"] == 0
 
 
 def test_remove_metadata_from_audio_unsupported(monkeypatch, tmp_path):
     """Test remove_metadata_from_audio handles unsupported audio format."""
+    (tmp_path / "note.txt").write_text("not audio")
     monkeypatch.setattr("scripts.mp3_metadata_stripper.create_audio_file", lambda _: None)
     result = remove_metadata_from_audio(str(tmp_path))
     assert result["success_count"] == 0
-    assert result["skipped_count"] == 0
+    assert result["skipped_count"] == 1
     assert result["failed_count"] == 0
 
 
@@ -247,7 +248,7 @@ def test_remove_metadata_from_audio_summary(monkeypatch, capsys, tmp_path):
 
 def test_mp3_metadata_stripper_main_summary(monkeypatch, capsys, tmp_path):
     """Test main function summary output of mp3_metadata_stripper."""
-    monkeypatch.setattr(mp3, "get_directory_from_env_or_prompt", lambda env: str(tmp_path))
+    monkeypatch.setattr(mp3, "get_directory_from_env_or_prompt", lambda *a, **k: str(tmp_path))
     monkeypatch.setattr(
         mp3,
         "remove_metadata_from_audio",
@@ -257,7 +258,7 @@ def test_mp3_metadata_stripper_main_summary(monkeypatch, capsys, tmp_path):
             "failed_count": 0,
         },
     )
-    mp3.main()
+    mp3.main([])
     out = capsys.readouterr().out
     assert "Processing directory" in out and "Success" in out
 
@@ -337,11 +338,11 @@ def test_remove_metadata_from_audio_specific_error(monkeypatch, tmp_path, capsys
 
 def test_mp3_metadata_stripper_main_system_exit(monkeypatch):
     """Test main exits with SystemExit when directory prompt fails."""
-    def fake_get_directory(env):
+    def fake_get_directory(*args, **kwargs):
         raise SystemExit(1)
     monkeypatch.setattr(mp3, "get_directory_from_env_or_prompt", fake_get_directory)
     with pytest.raises(SystemExit):
-        mp3.main()
+        mp3.main([])
 
 
 def test_remove_metadata_from_audio_error_branch(monkeypatch, tmp_path, capsys):

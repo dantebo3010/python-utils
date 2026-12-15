@@ -25,6 +25,7 @@ Environment Variables:
     CBZ_PROCESSOR_DIR (optional): Directory path to process CBZ files in
 """
 
+import argparse
 import os
 import re
 import shutil
@@ -141,15 +142,30 @@ def process_cbz_files(directory, quality, max_height):
                 counts["skipped_count"] += 1
     return counts
 
-def main():
+def parse_args(argv=None):
+    """Parse optional CLI arguments for non-interactive use."""
+    parser = argparse.ArgumentParser(description="Compress and optimize CBZ files recursively.")
+    parser.add_argument("--directory", help="Directory to process (overrides env/prompt).")
+    parser.add_argument("--quality", type=int, default=80, help="Image quality (default: 80).")
+    parser.add_argument(
+        "--max-height",
+        type=int,
+        default=1024,
+        help="Maximum image height in pixels (default: 1024).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
     """
     Main entry point for the CBZ processor script.
     Handles user interaction, compression, backup creation, and summary output.
     """
     load_dotenv()
-    directory = get_directory_from_env_or_prompt('CBZ_PROCESSOR_DIR')
-    quality = 80
-    max_height = 1024
+    args = parse_args(argv)
+    directory = get_directory_from_env_or_prompt('CBZ_PROCESSOR_DIR', cli_value=args.directory)
+    quality = args.quality
+    max_height = args.max_height
     print(f"📁 Processing directory: {directory}")
     result = process_cbz_files(directory, quality, max_height)
     print_result(result, TITLES)

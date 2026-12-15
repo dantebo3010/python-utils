@@ -44,17 +44,20 @@ def print_result(stats, titles):
     print(f"🛑 {titles['failed']} {stats['failed_count']}")
     print_newline()
 
-def get_directory_from_env_or_prompt(env_var, prompt_msg="Enter the directory path: "):
+def get_directory_from_env_or_prompt(env_var, prompt_msg="Enter the directory path: ", cli_value=None):
     """
-    Get a directory path from an environment variable or prompt the user.
+    Get a directory path from a CLI value, environment variable, or prompt the user.
 
     Args:
         env_var (str): Name of the environment variable to check.
         prompt_msg (str): Prompt message for user input if env var is not set.
+        cli_value (str | None): Optional directory path provided via CLI argument.
 
     Returns:
-        str: The directory path provided by the environment or user.
+        str: The directory path provided by CLI, environment, or user.
     """
+    if cli_value:
+        return cli_value
     directory = os.getenv(env_var)
     if not directory:
         directory = input(prompt_msg).strip()

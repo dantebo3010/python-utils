@@ -13,6 +13,7 @@ Example usage:
     # Then enter the directory path when prompted
 """
 
+import argparse
 import os
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4
@@ -87,10 +88,17 @@ def remove_metadata_from_audio(directory_path):
             try:
                 audio_file = create_audio_file(file_path)
 
-                if audio_file is not None and audio_file.tags:
+                if audio_file is None:
+                    skipped_count += 1
+                    continue
+
+                if audio_file.tags:
                     remove_metadata(audio_file)
                     success_count += 1
                     print(f"Metadata removed from: {file_path}")
+                else:
+                    skipped_count += 1
+                    print(f"No metadata found in: {file_path}")
             except error as e:
                 failed_count += 1
                 print(f"Failed to process {file_path}: {e}")
@@ -106,7 +114,14 @@ def remove_metadata_from_audio(directory_path):
 
     return make_summary_dict(success_count, skipped_count, failed_count)
 
-def main():
+def parse_args(argv=None):
+    """Parse optional CLI arguments for non-interactive use."""
+    parser = argparse.ArgumentParser(description="Remove metadata from MP3/M4A files recursively.")
+    parser.add_argument("--directory", help="Directory to process (overrides env/prompt).")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
     """
     Main entry point for the audio metadata stripper script.
 
@@ -115,7 +130,7 @@ def main():
 
     The function will:
     1. Load environment variables from .env file if it exists
-    2. Check for MP3_METADATA_STRIPPER_DIR environment variable, otherwise prompt for directory
+    2. Check for CLI arg, then MP3_METADATA_STRIPPER_DIR, otherwise prompt for directory
     3. Execute the metadata removal operation on all MP3 and M4A files
     4. Display progress messages and final results summary
 
@@ -127,9 +142,10 @@ def main():
     """
     # Load environment variables from .env file if it exists
     load_dotenv()
+    args = parse_args(argv)
 
     # Get the target directory from the user
-    directory = get_directory_from_env_or_prompt('MP3_METADATA_STRIPPER_DIR')
+    directory = get_directory_from_env_or_prompt('MP3_METADATA_STRIPPER_DIR', cli_value=args.directory)
     print(f"📁 Processing directory: {directory}")
 
     print_newline()

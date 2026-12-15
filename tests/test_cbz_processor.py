@@ -67,7 +67,7 @@ def test_cbz_main_runs(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.utils.print_newline", lambda *a, **kw: None)
 
     # Should not raise
-    cbz_main()
+    cbz_main([])
 
 
 def test_cbz_main_handles_empty_dir(monkeypatch, tmp_path):
@@ -79,7 +79,7 @@ def test_cbz_main_handles_empty_dir(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.utils.get_directory_from_env_or_prompt", lambda var: str(test_dir))
     monkeypatch.setattr("scripts.utils.print_result", lambda *a, **kw: None)
     monkeypatch.setattr("scripts.utils.print_newline", lambda *a, **kw: None)
-    cbz_main()
+    cbz_main([])
 
 
 def test_get_file_size(tmp_path):
@@ -359,12 +359,12 @@ def test_cbz_processor_process_cbz_files_non_cbz(tmp_path):
 
 def test_cbz_processor_main_system_exit(monkeypatch):
     """Test cbz_processor.main exits on SystemExit from get_directory_from_env_or_prompt."""
-    def fake_get_directory(env):
+    def fake_get_directory(*args, **kwargs):
         """Raise SystemExit for testing."""
         raise SystemExit(1)
     monkeypatch.setattr(cbz, "get_directory_from_env_or_prompt", fake_get_directory)
     with pytest.raises(SystemExit):
-        cbz.main()
+        cbz.main([])
 
 
 def test_cbz_processor_cli_entry(tmp_path):

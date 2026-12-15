@@ -18,6 +18,7 @@ Environment Variables:
     CBZ_PROCESSOR_DIR (optional): Directory path to process files in
 """
 
+import argparse
 import os
 
 from dotenv import load_dotenv
@@ -69,10 +70,18 @@ def clean_up_original_cbz_files(directory):
     return make_summary_dict(success_count, skipped_count, failed_count)
 
 
-def main():
+def parse_args(argv=None):
+    """Parse optional CLI arguments for non-interactive use."""
+    parser = argparse.ArgumentParser(description="Delete *_original.cbz backup files recursively.")
+    parser.add_argument("--directory", help="Directory to process (overrides env/prompt).")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
     """Entry point for recursive cleanup of '_original.cbz' backup files."""
     load_dotenv()
-    directory = get_directory_from_env_or_prompt("CBZ_PROCESSOR_DIR")
+    args = parse_args(argv)
+    directory = get_directory_from_env_or_prompt("CBZ_PROCESSOR_DIR", cli_value=args.directory)
     print(f"Processing directory: {directory}")
     result = clean_up_original_cbz_files(directory)
     print_result(result, TITLES)
