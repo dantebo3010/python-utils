@@ -16,6 +16,7 @@ Environment Variables:
     PDF_TO_CBZ_DIR (optional): Directory path to process files in
 """
 
+import argparse
 import os
 import re
 import zipfile
@@ -129,12 +130,27 @@ def process_pdf_files(directory, quality=100, max_height=1024):
     return make_summary_dict(success_count, skipped_count, failed_count)
 
 
-def main():
+def parse_args(argv=None):
+    """Parse optional CLI arguments for non-interactive use."""
+    parser = argparse.ArgumentParser(description="Convert PDF files to optimized CBZ files recursively.")
+    parser.add_argument("--directory", help="Directory to process (overrides env/prompt).")
+    parser.add_argument("--quality", type=int, default=100, help="Image quality (default: 100).")
+    parser.add_argument(
+        "--max-height",
+        type=int,
+        default=1024,
+        help="Maximum image height in pixels (default: 1024).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
     """Entry point for recursively converting PDFs to optimized CBZ files."""
     load_dotenv()
-    directory = get_directory_from_env_or_prompt("PDF_TO_CBZ_DIR")
+    args = parse_args(argv)
+    directory = get_directory_from_env_or_prompt("PDF_TO_CBZ_DIR", cli_value=args.directory)
     print(f"Processing directory: {directory}")
-    result = process_pdf_files(directory)
+    result = process_pdf_files(directory, quality=args.quality, max_height=args.max_height)
     print_result(result, TITLES)
 
 

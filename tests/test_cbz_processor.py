@@ -67,7 +67,7 @@ def test_cbz_main_runs(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.utils.print_newline", lambda *a, **kw: None)
 
     # Should not raise
-    cbz_main()
+    cbz_main([])
 
 
 def test_cbz_main_handles_empty_dir(monkeypatch, tmp_path):
@@ -79,7 +79,7 @@ def test_cbz_main_handles_empty_dir(monkeypatch, tmp_path):
     monkeypatch.setattr("scripts.utils.get_directory_from_env_or_prompt", lambda var: str(test_dir))
     monkeypatch.setattr("scripts.utils.print_result", lambda *a, **kw: None)
     monkeypatch.setattr("scripts.utils.print_newline", lambda *a, **kw: None)
-    cbz_main()
+    cbz_main([])
 
 
 def test_get_file_size(tmp_path):

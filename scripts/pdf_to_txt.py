@@ -15,6 +15,7 @@ Environment Variables:
     PDF_TO_TXT_DIR (optional): Directory path to process files in
 """
 
+import argparse
 import os
 
 import pdfplumber
@@ -77,10 +78,18 @@ def process_pdf_files(directory):
 
     return make_summary_dict(success_count, skipped_count, failed_count)
 
-def main():
+def parse_args(argv=None):
+    """Parse optional CLI arguments for non-interactive use."""
+    parser = argparse.ArgumentParser(description="Convert PDF files to plain text recursively.")
+    parser.add_argument("--directory", help="Directory to process (overrides env/prompt).")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
     """Entry point for recursively converting PDFs to plain text files."""
     load_dotenv()
-    directory = get_directory_from_env_or_prompt("PDF_TO_TXT_DIR")
+    args = parse_args(argv)
+    directory = get_directory_from_env_or_prompt("PDF_TO_TXT_DIR", cli_value=args.directory)
     print(f"Processing directory: {directory}")
     result = process_pdf_files(directory)
     print_result(result, TITLES)

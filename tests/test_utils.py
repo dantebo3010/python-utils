@@ -44,6 +44,13 @@ def test_get_directory_from_env(monkeypatch, tmp_path):
     assert result == str(tmp_path)
 
 
+def test_get_directory_from_cli_overrides_env(monkeypatch, tmp_path):
+    """CLI value should take precedence over env and prompt."""
+    monkeypatch.setenv("TRIM_FILENAMES_DIR", "/from/env")
+    result = get_directory_from_env_or_prompt("TRIM_FILENAMES_DIR", cli_value=str(tmp_path))
+    assert result == str(tmp_path)
+
+
 def test_get_directory_from_prompt(monkeypatch, tmp_path):
     """
     Test get_directory_from_env_or_prompt prompts user if env not set.

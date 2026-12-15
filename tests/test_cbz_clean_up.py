@@ -121,7 +121,7 @@ def test_main_uses_cbz_processor_env_var(monkeypatch, tmp_path):
 
     monkeypatch.setattr(cbz_clean_up, "print_result", fake_print_result)
 
-    cbz_clean_up.main()
+    cbz_clean_up.main([])
 
     assert captured["stats"]["success_count"] == 1
     assert not delete_file.exists()

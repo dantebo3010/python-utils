@@ -40,6 +40,17 @@ python -m scripts.pdf_to_cbz
 python -m scripts.pdf_to_txt
 ```
 
+Optional CLI arguments are also supported (environment variables and interactive prompts still work as before):
+
+```bash
+python -m scripts.trim_filenames --directory /path/to/files --chars 3
+python -m scripts.mp3_metadata_stripper --directory /path/to/audio
+python -m scripts.cbz_processor --directory /path/to/comics --quality 80 --max-height 1024
+python -m scripts.cbz_clean_up --directory /path/to/comics
+python -m scripts.pdf_to_cbz --directory /path/to/pdfs --quality 100 --max-height 1024
+python -m scripts.pdf_to_txt --directory /path/to/pdfs
+```
+
 ## Linting & Code Quality
 
 To check code quality and style (using your project's .pylintrc):
