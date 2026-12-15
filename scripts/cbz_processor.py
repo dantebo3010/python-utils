@@ -45,6 +45,7 @@ TITLES = {
 
 VALID_IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg'}
 
+
 def get_file_size(file_path):
     """
     Returns the file size in megabytes.
@@ -52,25 +53,63 @@ def get_file_size(file_path):
     size_in_bytes = os.path.getsize(file_path)
     return size_in_bytes / (1024 * 1024)
 
-def _compress_and_write_image(img_path, temp_dir, zipf, quality, max_height):
+
+def _safe_extract_zip(zip_ref, temp_dir):
+    """Safely extract zip entries, preventing path traversal (zip-slip)."""
+    temp_root = os.path.realpath(temp_dir)
+    for member in zip_ref.infolist():
+        member_path = os.path.realpath(os.path.join(temp_dir, member.filename))
+        if not (member_path == temp_root or member_path.startswith(temp_root + os.sep)):
+            raise ValueError(f"Unsafe path in archive: {member.filename}")
+    zip_ref.extractall(temp_dir)
+
+
+def _image_save_kwargs(img_format, quality):
+    """Return format-appropriate save options."""
+    fmt = (img_format or "PNG").upper()
+    if fmt in {"JPEG", "JPG"}:
+        return {"format": "JPEG", "quality": quality, "optimize": True}
+    if fmt == "PNG":
+        # PNG is lossless here; Pillow uses compress_level (not JPEG-style quality).
+        return {"format": "PNG", "optimize": True}
+    return {"format": fmt}
+
+
+def _compress_and_write_image(img_path, arcname, zipf, quality, max_height):
     """
     Compress and optionally resize an image, then write it to the zip archive.
+    Preserves the original image format/extension where possible.
     """
     with Image.open(img_path) as img:
-        if img.mode == 'P':
-            img = img.convert('RGB')
+        img_format = (img.format or os.path.splitext(img_path)[1].lstrip(".") or "PNG").upper()
+        if img_format == "JPG":
+            img_format = "JPEG"
+
+        # JPEG cannot store alpha/palette in the same way; convert when needed.
+        if img_format == "JPEG" and img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        elif img.mode == "P" and img_format != "PNG":
+            img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+
         if img.height > max_height:
             aspect_ratio = img.width / img.height
-            new_width = int(aspect_ratio * max_height)
+            new_width = max(1, int(aspect_ratio * max_height))
             img = img.resize((new_width, max_height), Image.Resampling.LANCZOS)
-        img_compressed_path = os.path.join(temp_dir, os.path.basename(img_path))
-        img.save(img_compressed_path, "PNG", quality=quality)
-        arcname = os.path.relpath(img_compressed_path, temp_dir)
-        zipf.write(img_compressed_path, arcname)
+
+        with tempfile.NamedTemporaryFile(suffix=os.path.splitext(arcname)[1], delete=False) as tmp:
+            img_compressed_path = tmp.name
+        try:
+            img.save(img_compressed_path, **_image_save_kwargs(img_format, quality))
+            zipf.write(img_compressed_path, arcname)
+        finally:
+            if os.path.exists(img_compressed_path):
+                os.remove(img_compressed_path)
+
 
 def compress_cbz(file_path, output_path=None, quality=100, max_height=1024):
     """
     Compress images in a CBZ file and optionally resize them.
+    Preserves non-image entries and original archive structure.
     Returns the size saved in MB.
     """
     if output_path is None:
@@ -78,17 +117,24 @@ def compress_cbz(file_path, output_path=None, quality=100, max_height=1024):
     original_size = get_file_size(file_path)
     with tempfile.TemporaryDirectory() as temp_dir:
         with zipfile.ZipFile(file_path, 'r') as zip_ref:
-            zip_ref.extractall(temp_dir)
+            _safe_extract_zip(zip_ref, temp_dir)
         compressed_path = os.path.join(temp_dir, "compressed.cbz")
         with zipfile.ZipFile(compressed_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
             for root, _, files in os.walk(temp_dir):
                 for file in files:
+                    img_path = os.path.join(root, file)
+                    arcname = os.path.relpath(img_path, temp_dir)
+                    if os.path.abspath(img_path) == os.path.abspath(compressed_path):
+                        continue
                     if file.lower().endswith(tuple(VALID_IMAGE_EXTENSIONS)):
-                        img_path = os.path.join(root, file)
-                        _compress_and_write_image(img_path, temp_dir, zipf, quality, max_height)
+                        _compress_and_write_image(img_path, arcname, zipf, quality, max_height)
+                    else:
+                        zipf.write(img_path, arcname)
         size_saved = original_size - get_file_size(compressed_path)
         shutil.move(compressed_path, output_path)
     return size_saved
+
+
 
 def clean_file_naming(filename, start_number):
     """
@@ -103,7 +149,6 @@ def clean_file_naming(filename, start_number):
     _, extension = os.path.splitext(cleaned_name)
     cleaned_name = f"{cleaned_name} {start_number:03}{extension}"
     return cleaned_name
-
 def process_cbz_files(directory, quality, max_height):
     """
     Compress .cbz files in the given directory.
