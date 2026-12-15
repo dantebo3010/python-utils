@@ -359,12 +359,12 @@ def test_cbz_processor_process_cbz_files_non_cbz(tmp_path):
 
 def test_cbz_processor_main_system_exit(monkeypatch):
     """Test cbz_processor.main exits on SystemExit from get_directory_from_env_or_prompt."""
-    def fake_get_directory(env):
+    def fake_get_directory(*args, **kwargs):
         """Raise SystemExit for testing."""
         raise SystemExit(1)
     monkeypatch.setattr(cbz, "get_directory_from_env_or_prompt", fake_get_directory)
     with pytest.raises(SystemExit):
-        cbz.main()
+        cbz.main([])
 
 
 def test_cbz_processor_cli_entry(tmp_path):
