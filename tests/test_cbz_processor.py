@@ -131,22 +131,13 @@ def test_compress_cbz_image_save_error(monkeypatch, tmp_path):
     with zipfile.ZipFile(cbz_path, 'w') as zf:
         zf.writestr("image.png", b"fake")
     class DummyImg:
-        """
-        A dummy image class for testing purposes.
-
-        Attributes:
-            mode (str): The color mode of the image (default is 'RGB').
-            height (int): The height of the image (default is 100).
-
-        Methods:
-            save(*args, **kwargs): Simulates saving the image and always raises an OSError.
-            __enter__(): Enables use as a context manager, returns self.
-            __exit__(*args, **kwargs): Handles context manager exit, returns False.
-        """
+        """A dummy image class for testing save errors."""
         def __init__(self):
             self.mode = 'RGB'
             self.height = 100
-        def save(self, *args):
+            self.width = 100
+            self.format = 'PNG'
+        def save(self, *args, **kwargs):
             """Simulate saving the image and always raise an OSError."""
             raise OSError("save error")
         def __enter__(self):
@@ -154,10 +145,8 @@ def test_compress_cbz_image_save_error(monkeypatch, tmp_path):
         def __exit__(self, *_, **__):
             return False
     monkeypatch.setattr("PIL.Image.open", lambda path: DummyImg())
-    try:
+    with pytest.raises(OSError):
         compress_cbz(str(cbz_path))
-    except Exception:
-        pass
 
 
 def test_process_cbz_files_backup_error(monkeypatch, tmp_path):
@@ -279,51 +268,23 @@ def test_compress_cbz_branches(monkeypatch, tmp_path, mode, height):
             self.mode = mode
             self.height = height
             self.width = 1000
+            self.format = "PNG"
             self.resized = False
         def convert(self, m):
-            """
-            Set the processing mode and return the current instance.
-
-            Args:
-                m: The mode to set.
-
-            Returns:
-                self: The current instance with the updated mode.
-            """
             self.mode = m
             return self
         def resize(self, *_, **__):
-            """
-            Marks the object as resized.
-
-            This method sets the `resized` attribute to True and returns the object itself.
-            All positional and keyword arguments are ignored.
-
-            Returns:
-                self: The current instance with `resized` set to True.
-            """
             self.resized = True
             return self
-        def save(self, *_, **__):
-            """
-            Dummy save method that ignores all arguments and returns None.
-
-            Args:
-                *_: Ignored positional arguments.
-                **__: Ignored keyword arguments.
-
-            Returns:
-                None
-            """
+        def save(self, path, *_, **__):
+            with open(path, "wb") as f:
+                f.write(b"img")
             return None
         def __enter__(self):
             return self
         def __exit__(self, *_, **__):
             return False
-    monkeypatch.setattr(
-        "PIL.Image.open",
-        lambda path, mode=mode, height=height: DummyImg(mode, height)
-    )
+    monkeypatch.setattr("PIL.Image.open", lambda path, mode=mode, height=height: DummyImg(mode, height))
     cbz_path = tmp_path / "test.cbz"
     with zipfile.ZipFile(cbz_path, 'w') as zf:
         zf.writestr("image.png", b"fake")
@@ -359,12 +320,12 @@ def test_cbz_processor_process_cbz_files_non_cbz(tmp_path):
 
 def test_cbz_processor_main_system_exit(monkeypatch):
     """Test cbz_processor.main exits on SystemExit from get_directory_from_env_or_prompt."""
-    def fake_get_directory(env):
+    def fake_get_directory(*args, **kwargs):
         """Raise SystemExit for testing."""
         raise SystemExit(1)
     monkeypatch.setattr(cbz, "get_directory_from_env_or_prompt", fake_get_directory)
     with pytest.raises(SystemExit):
-        cbz.main()
+        cbz.main([])
 
 
 def test_cbz_processor_cli_entry(tmp_path):
@@ -379,62 +340,24 @@ def test_cbz_processor_cli_entry(tmp_path):
 
 
 def test_compress_cbz_extractall_exception(monkeypatch, tmp_path):
-    """Test compress_cbz handles extractall exception."""
-    # compress_cbz and zipfile already imported at top level
-    class DummyImg:
-        """Dummy image class for simulating PIL.Image behavior."""
-        def __init__(self):
-            self.mode = 'RGB'
-            self.height = 100
-            self.width = 1000
-            self.resized = False
-        def convert(self, m):
-            """
-            Set the processing mode for the object.
-
-            Args:
-                m: The mode to set.
-
-            Returns:
-                self: Returns the instance with the updated mode.
-            """
-            self.mode = m
-            return self
-        def resize(self, *_, **__):
-            """
-            Marks the object as resized by setting the 'resized' attribute to True.
-
-            Args:
-                *_: Ignored positional arguments.
-                **__: Ignored keyword arguments.
-
-            Returns:
-                self: The current instance with 'resized' set to True.
-            """
-            self.resized = True
-            return self
-        def save(self, *_, **__):
-            """
-            Dummy save method that ignores all arguments and returns None.
-
-            Args:
-                *_: Positional arguments (ignored).
-                **__: Keyword arguments (ignored).
-
-            Returns:
-                None
-            """
-            return None
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            return False
-    monkeypatch.setattr("PIL.Image.open", lambda path: DummyImg())
+    """Test compress_cbz propagates extractall exception."""
     cbz_path = tmp_path / "test.cbz"
     with zipfile.ZipFile(cbz_path, 'w') as zf:
         zf.writestr("image.png", b"fake")
-    compress_cbz(str(cbz_path))
-    # capsys is not defined in this test, so output assertion removed
+
+    class DummyZip:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def infolist(self):
+            return []
+        def extractall(self, *_args, **_kwargs):
+            raise RuntimeError("extract fail")
+
+    monkeypatch.setattr(zipfile, "ZipFile", lambda *a, **k: DummyZip())
+    with pytest.raises(RuntimeError):
+        compress_cbz(str(cbz_path))
 
 
 def test_process_cbz_files_success_path(monkeypatch, tmp_path, capsys):
@@ -459,6 +382,41 @@ def test_process_cbz_files_success_path(monkeypatch, tmp_path, capsys):
     assert result["failed_count"] == 0
 
 
+def test_compress_cbz_preserves_non_image_files_and_image_names(tmp_path):
+    """CBZ rebuild should keep non-image entries and preserve image filenames."""
+    cbz_path = tmp_path / "book.cbz"
+    with zipfile.ZipFile(cbz_path, 'w') as zf:
+        zf.writestr("ComicInfo.xml", "<ComicInfo></ComicInfo>")
+        zf.writestr("notes.txt", "hello")
+        # real JPEG bytes (Pillow can identify/save)
+        from PIL import Image
+        import io
+        img = Image.new("RGB", (100, 200), color="red")
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        zf.writestr("page_001.jpg", buf.getvalue())
+
+    saved = cbz.compress_cbz(str(cbz_path), quality=80, max_height=100)
+
+    assert isinstance(saved, float)
+    with zipfile.ZipFile(cbz_path, 'r') as zf:
+        names = set(zf.namelist())
+        assert "ComicInfo.xml" in names
+        assert "notes.txt" in names
+        assert "page_001.jpg" in names
+        assert "page_001.png" not in names
+
+
+def test_compress_cbz_rejects_zip_slip(tmp_path):
+    """Unsafe archive paths should be rejected."""
+    cbz_path = tmp_path / "evil.cbz"
+    with zipfile.ZipFile(cbz_path, 'w') as zf:
+        info = zipfile.ZipInfo("../evil.png")
+        zf.writestr(info, b"bad")
+    with pytest.raises(ValueError):
+        cbz.compress_cbz(str(cbz_path))
+
+
 def test_compress_cbz_with_output_path(monkeypatch, tmp_path):
     """Test compress_cbz with explicit output_path (branch 75->77)."""
     cbz_path = tmp_path / "test.cbz"
@@ -474,8 +432,11 @@ def test_compress_cbz_with_output_path(monkeypatch, tmp_path):
         mode = 'RGB'
         height = 100
         width = 100
-        def save(self, *args, **kwargs):
+        format = 'PNG'
+        def save(self, path, *args, **kwargs):
             """Mock save."""
+            with open(path, "wb") as f:
+                f.write(b"img")
         def __enter__(self):
             return self
         def __exit__(self, *args):
