@@ -5,8 +5,19 @@
 
 This is a collection of Python scripts to automate tasks.
 
+## Demo
+
+Trim a prefix from every filename in a folder tree with `trim_filenames.py`:
+
+```bash
+python -m scripts.trim_filenames --directory /tmp/demo --chars 5
+```
+
+![Terminal demo: trim_filenames renames 0001_report.txt to report.txt and other prefixed files, skips ab.txt as too short, then prints a summary of 4 trimmed, 1 skipped and 0 failed](docs/demo.png)
+
 ## Table of Contents
 
+- [Demo](#demo)
 - [Available Scripts](#available-scripts)
 - [Requirements](#requirements)
 - [Getting Started](#getting-started)
