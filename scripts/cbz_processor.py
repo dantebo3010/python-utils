@@ -240,8 +240,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
-
-MAX_ARCHIVE_ENTRIES = 10_000
-MAX_ENTRY_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
-MAX_TOTAL_UNCOMPRESSED_BYTES = 
-
